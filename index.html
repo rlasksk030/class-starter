@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우리 교실 기본틀</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+  :root{
+    --bg:#fbf7f0; --card:#ffffff; --line:#e8dfd0; --ink:#2f2a24; --sub:#7a7064;
+    --accent:#4f7f6f; --accent-soft:#e3eee9; --warn:#b4532a;
+    --font:'Gowun Batang','Noto Serif KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  }
+  *{box-sizing:border-box}
+  html{font-size:18px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.6}
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:28px 32px 8px}
+  .eyebrow{font-size:.8rem;letter-spacing:.12em;color:var(--sub)}
+  h1{margin:2px 0 0;font-size:2.4rem;line-height:1.2}
+  #titleInput{font-size:2rem;font-weight:700;border:2px dashed var(--accent);border-radius:10px;padding:2px 10px;width:min(100%,420px);background:#fff}
+  .clock{text-align:right}
+  .clock .date{font-size:1.1rem;color:var(--sub)}
+  .clock .time{font-size:2.2rem;font-weight:700}
+  .toolbar{display:flex;gap:8px;padding:8px 32px 0;justify-content:flex-end}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 16px;font-size:.85rem}
+  .btn:hover{border-color:var(--accent)}
+  .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;padding:16px 32px 24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 2px 0 rgba(0,0,0,.02);min-width:0}
+  .card.span2{grid-column:span 2}
+  @media (max-width:720px){.card.span2{grid-column:span 1}}
+  .cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .cardhead h2{margin:0;font-size:1.15rem;color:var(--accent)}
+  .ctrls{display:none;gap:4px}
+  body.editing .ctrls{display:flex}
+  .ctrls button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 8px;font-size:.8rem}
+  .notice-text{white-space:pre-wrap;font-size:1.5rem;line-height:1.7;min-height:3em}
+  .empty{color:var(--sub);font-size:1rem}
+  textarea,.field{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fffdf9}
+  textarea{min-height:140px;resize:vertical;font-size:1.1rem}
+  ul.schedule{list-style:none;margin:0;padding:0}
+  ul.schedule li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:1.3rem}
+  ul.schedule li:last-child{border-bottom:0}
+  .t{min-width:4.5em;font-weight:700;color:var(--accent)}
+  .row{display:flex;gap:6px;margin-bottom:6px}
+  .row .field{flex:1}
+  .row .field.time{flex:0 0 7em}
+  .dday{text-align:center;padding:6px 0}
+  .dday .num{font-size:4.4rem;font-weight:700;line-height:1.1;color:var(--accent)}
+  .dday .name{font-size:1.4rem}
+  .dday .when{font-size:.95rem;color:var(--sub)}
+  .tray{margin:0 32px 12px;padding:12px 16px;border:2px dashed var(--line);border-radius:14px;display:none}
+  body.editing .tray.has{display:block}
+  .tray h3{margin:0 0 8px;font-size:.9rem;color:var(--sub)}
+  .tray button{margin-right:8px}
+  .editbar{display:none;margin:0 32px 12px;padding:12px 16px;background:var(--accent-soft);border-radius:14px;font-size:.9rem}
+  body.editing .editbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  footer{padding:8px 32px 28px;color:var(--sub);font-size:.85rem}
+  footer strong{color:var(--warn)}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">OUR CLASSROOM</div>
+    <h1 id="title">우리 반</h1>
+    <input id="titleInput" class="field" hidden aria-label="학급 이름" maxlength="30">
+  </div>
+  <div class="clock"><div class="date" id="date"></div><div class="time" id="time"></div></div>
+</header>
+<div class="toolbar"><button class="btn" id="editToggle" aria-pressed="false">편집</button></div>
+
+<div class="editbar" id="editbar">
+  <span>카드의 <b>◀ ▶</b>로 순서를, <b>크기</b>로 너비를, <b>숨기기</b>로 화면에서 뺄 수 있어요. 입력한 내용은 이 브라우저에 자동 저장돼요.</span>
+  <span>
+    <button class="btn" id="exportBtn">백업 내려받기</button>
+    <button class="btn" id="importBtn">백업 불러오기</button>
+    <input type="file" id="importFile" accept="application/json" class="sr">
+  </span>
+</div>
+<div class="tray" id="tray"><h3>숨긴 카드</h3><div id="trayList"></div></div>
+
+<main id="board"></main>
+
+<footer>
+  데이터는 <b>이 브라우저 안에만</b> 저장되고 서버로 보내지 않아요. 브라우저 기록을 지우면 사라지니 가끔 백업해 두세요.<br>
+  <strong>학생 이름·연락처 같은 개인정보는 넣지 마세요.</strong> 꼭 필요하면 번호나 별칭을 쓰세요.
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var KEY='class-starter-v1';
+  var DEFAULT={
+    title:'우리 반',
+    cards:[
+      {id:'notice',span:1,hidden:false},
+      {id:'schedule',span:1,hidden:false},
+      {id:'dday',span:1,hidden:false}
+    ],
+    notice:'',
+    schedule:[],
+    dday:{name:'',date:''}
+  };
+  var NAMES={notice:'안내사항',schedule:'오늘 일정',dday:'D-day'};
+  var state=load();
+  var editing=false;
+
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(!raw) return clone(DEFAULT);
+      var s=JSON.parse(raw);
+      return normalize(s);
+    }catch(e){ return clone(DEFAULT); }
+  }
+  function normalize(s){
+    var d=clone(DEFAULT);
+    if(!s||typeof s!=='object') return d;
+    if(typeof s.title==='string') d.title=s.title.slice(0,30);
+    if(typeof s.notice==='string') d.notice=s.notice;
+    if(Array.isArray(s.schedule)) d.schedule=s.schedule.filter(function(r){return r&&typeof r==='object';}).map(function(r){return {t:String(r.t||'').slice(0,8),text:String(r.text||'').slice(0,80)};});
+    if(s.dday&&typeof s.dday==='object') d.dday={name:String(s.dday.name||'').slice(0,40),date:String(s.dday.date||'').slice(0,10)};
+    if(Array.isArray(s.cards)){
+      var seen={}, out=[];
+      s.cards.forEach(function(c){
+        if(c&&NAMES[c.id]&&!seen[c.id]){seen[c.id]=1;out.push({id:c.id,span:c.span===2?2:1,hidden:!!c.hidden});}
+      });
+      Object.keys(NAMES).forEach(function(id){ if(!seen[id]) out.push({id:id,span:1,hidden:false}); });
+      d.cards=out;
+    }
+    return d;
+  }
+  function save(){
+    try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+  }
+
+  function el(tag,cls,text){
+    var n=document.createElement(tag);
+    if(cls) n.className=cls;
+    if(text!=null) n.textContent=text;
+    return n;
+  }
+
+  /* ---------- 머리말: 제목·날짜·시계 ---------- */
+  var DAYS=['일','월','화','수','목','금','토'];
+  function tick(){
+    var n=new Date();
+    document.getElementById('date').textContent=n.getFullYear()+'년 '+(n.getMonth()+1)+'월 '+n.getDate()+'일 '+DAYS[n.getDay()]+'요일';
+    var h=n.getHours(), m=n.getMinutes();
+    document.getElementById('time').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+    renderDday(); // 자정이 지나면 D-day 갱신
+  }
+
+  function renderTitle(){
+    var h=document.getElementById('title'), i=document.getElementById('titleInput');
+    h.textContent=state.title;
+    document.title=state.title+' · 우리 교실';
+    h.hidden=editing; i.hidden=!editing;
+    if(editing) i.value=state.title;
+  }
+
+  /* ---------- 카드 만들기 ---------- */
+  function cardShell(c){
+    var sec=el('section','card'+(c.span===2?' span2':''));
+    sec.dataset.id=c.id;
+    var head=el('div','cardhead');
+    head.appendChild(el('h2',null,NAMES[c.id]));
+    var ctrls=el('div','ctrls');
+    ctrls.appendChild(btn('◀','앞으로',function(){move(c.id,-1);}));
+    ctrls.appendChild(btn('▶','뒤로',function(){move(c.id,1);}));
+    ctrls.appendChild(btn(c.span===2?'크기 작게':'크기 크게','너비 바꾸기',function(){c.span=c.span===2?1:2;save();render();}));
+    ctrls.appendChild(btn('숨기기','화면에서 숨기기',function(){c.hidden=true;save();render();}));
+    head.appendChild(ctrls);
+    sec.appendChild(head);
+    return sec;
+  }
+  function btn(label,aria,fn){
+    var b=el('button',null,label); b.type='button'; b.setAttribute('aria-label',aria); b.addEventListener('click',fn); return b;
+  }
+  function move(id,dir){
+    var vis=state.cards.filter(function(c){return !c.hidden;});
+    var idx=vis.findIndex(function(c){return c.id===id;});
+    var j=idx+dir;
+    if(idx<0||j<0||j>=vis.length) return;
+    var a=state.cards.indexOf(vis[idx]), b=state.cards.indexOf(vis[j]);
+    var tmp=state.cards[a]; state.cards[a]=state.cards[b]; state.cards[b]=tmp;
+    save(); render();
+  }
+
+  function noticeCard(c){
+    var sec=cardShell(c);
+    if(editing){
+      var ta=el('textarea'); ta.value=state.notice; ta.setAttribute('aria-label','안내사항 내용'); ta.placeholder='오늘 전할 말을 적어 보세요.';
+      ta.addEventListener('input',function(){state.notice=ta.value;save();});
+      sec.appendChild(ta);
+    }else{
+      var d=el('div','notice-text');
+      if(state.notice.trim()) d.textContent=state.notice; else { d.className='notice-text empty'; d.textContent='안내사항이 아직 없어요. [편집]을 눌러 적어 보세요.'; }
+      sec.appendChild(d);
+    }
+    return sec;
+  }
+
+  function sortedSchedule(){
+    return state.schedule.slice().sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;});
+  }
+  function scheduleCard(c){
+    var sec=cardShell(c);
+    if(editing){
+      state.schedule.forEach(function(r,i){
+        var row=el('div','row');
+        var t=el('input','field time'); t.value=r.t; t.placeholder='09:00'; t.setAttribute('aria-label','시간');
+        var x=el('input','field'); x.value=r.text; x.placeholder='일정 내용'; x.setAttribute('aria-label','일정 내용');
+        t.addEventListener('input',function(){r.t=t.value.slice(0,8);save();});
+        x.addEventListener('input',function(){r.text=x.value.slice(0,80);save();});
+        row.appendChild(t); row.appendChild(x);
+        row.appendChild(btn('삭제','일정 삭제',function(){state.schedule.splice(i,1);save();render();}));
+        sec.appendChild(row);
+      });
+      var add=btn('+ 일정 추가','일정 추가',function(){state.schedule.push({t:'',text:''});save();render();});
+      add.className='btn'; sec.appendChild(add);
+    }else{
+      if(!state.schedule.length){ sec.appendChild(el('div','empty','오늘 일정이 아직 없어요. [편집]을 눌러 추가해 보세요.')); }
+      else{
+        var ul=el('ul','schedule');
+        sortedSchedule().forEach(function(r){
+          var li=el('li'); li.appendChild(el('span','t',r.t||'·')); li.appendChild(el('span',null,r.text)); ul.appendChild(li);
+        });
+        sec.appendChild(ul);
+      }
+    }
+    return sec;
+  }
+
+  function daysUntil(dateStr){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    var p=dateStr.split('-'); var target=new Date(+p[0],+p[1]-1,+p[2]);
+    if(isNaN(target.getTime())) return null;
+    var n=new Date(); var today=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+    return Math.round((target-today)/86400000);
+  }
+  function ddayText(n){ return n===0?'D-DAY':(n>0?'D-'+n:'D+'+(-n)); }
+  function ddayCard(c){
+    var sec=cardShell(c);
+    if(editing){
+      var name=el('input','field'); name.value=state.dday.name; name.placeholder='예: 현장체험학습'; name.setAttribute('aria-label','D-day 이름');
+      var date=el('input','field'); date.type='date'; date.value=state.dday.date; date.setAttribute('aria-label','날짜');
+      name.addEventListener('input',function(){state.dday.name=name.value.slice(0,40);save();});
+      date.addEventListener('input',function(){state.dday.date=date.value;save();});
+      var r1=el('div','row'); r1.appendChild(name); var r2=el('div','row'); r2.appendChild(date);
+      sec.appendChild(r1); sec.appendChild(r2);
+    }else{
+      var n=daysUntil(state.dday.date);
+      var box=el('div','dday'); box.id='ddayBox';
+      if(n===null){ box.appendChild(el('div','empty','날짜가 아직 없어요. [편집]에서 정해 보세요.')); }
+      else{
+        box.appendChild(el('div','num',ddayText(n)));
+        box.appendChild(el('div','name',state.dday.name||'우리가 기다리는 날'));
+        box.appendChild(el('div','when',state.dday.date));
+      }
+      sec.appendChild(box);
+    }
+    return sec;
+  }
+  function renderDday(){
+    if(editing) return;
+    var box=document.getElementById('ddayBox'); if(!box) return;
+    var n=daysUntil(state.dday.date); var num=box.querySelector('.num');
+    if(n!==null&&num) num.textContent=ddayText(n);
+  }
+
+  /* ---------- 전체 그리기 ---------- */
+  function render(){
+    renderTitle();
+    var board=document.getElementById('board'); board.textContent='';
+    state.cards.forEach(function(c){
+      if(c.hidden) return;
+      var f=c.id==='notice'?noticeCard:c.id==='schedule'?scheduleCard:ddayCard;
+      board.appendChild(f(c));
+    });
+    var tray=document.getElementById('tray'), list=document.getElementById('trayList'); list.textContent='';
+    var hidden=state.cards.filter(function(c){return c.hidden;});
+    hidden.forEach(function(c){ list.appendChild(btn('+ '+NAMES[c.id]+' 보이기','카드 다시 보이기',function(){c.hidden=false;save();render();})); });
+    tray.className='tray'+(hidden.length?' has':'');
+    document.body.className=editing?'editing':'';
+    var t=document.getElementById('editToggle'); t.textContent=editing?'편집 끝내기':'편집'; t.className='btn'+(editing?' on':''); t.setAttribute('aria-pressed',editing?'true':'false');
+  }
+
+  /* ---------- 이벤트 ---------- */
+  document.getElementById('editToggle').addEventListener('click',function(){editing=!editing;render();});
+  document.getElementById('titleInput').addEventListener('input',function(e){state.title=e.target.value.slice(0,30)||'우리 반';save();document.title=state.title+' · 우리 교실';});
+  document.getElementById('exportBtn').addEventListener('click',function(){
+    var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='우리교실-백업.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  });
+  document.getElementById('importBtn').addEventListener('click',function(){document.getElementById('importFile').click();});
+  document.getElementById('importFile').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){ try{ state=normalize(JSON.parse(r.result)); save(); render(); }catch(err){ document.getElementById('editbar').firstElementChild.textContent='백업 파일을 읽지 못했어요. 우리교실 백업 파일이 맞는지 확인해 주세요.'; } };
+    r.readAsText(f); e.target.value='';
+  });
+
+  render(); tick(); setInterval(tick,30000);
+})();
+</script>
+</body>
+</html>
