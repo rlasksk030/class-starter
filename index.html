@@ -12,55 +12,72 @@
     --accent:#4f7f6f; --accent-soft:#e3eee9; --warn:#b4532a;
     --font:'Gowun Batang','Noto Serif KR','Apple SD Gothic Neo','Malgun Gothic',serif;
   }
-  *{box-sizing:border-box}
-  html{font-size:18px}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.6}
+  /* 교실 모니터·전자칠판(가로 16:9) 전체 화면용. 화면 높이에 맞춰 글자 크기가 함께 커지고 작아짐 */
+  *{box-sizing:border-box;min-width:0}
+  html{font-size:clamp(14px,1.85vh,40px)}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;
+       height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  body.editing{height:auto;min-height:100vh;overflow:auto}
   button,input,textarea{font:inherit;color:inherit}
   button{cursor:pointer}
-  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:28px 32px 8px}
-  .eyebrow{font-size:.8rem;letter-spacing:.12em;color:var(--sub)}
-  h1{margin:2px 0 0;font-size:2.4rem;line-height:1.2}
-  #titleInput{font-size:2rem;font-weight:700;border:2px dashed var(--accent);border-radius:10px;padding:2px 10px;width:min(100%,420px);background:#fff}
+  header{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding:1.4rem 2.2rem .6rem}
+  .eyebrow{font-size:.85rem;letter-spacing:.12em;color:var(--sub)}
+  h1{margin:.1rem 0 0;font-size:3rem;line-height:1.1}
+  #titleInput{font-size:2.4rem;font-weight:700;border:2px dashed var(--accent);border-radius:.6rem;padding:.1rem .6rem;width:min(100%,24rem);background:#fff}
+  .right{display:flex;align-items:center;gap:1.6rem}
   .clock{text-align:right}
-  .clock .date{font-size:1.1rem;color:var(--sub)}
-  .clock .time{font-size:2.2rem;font-weight:700}
-  .toolbar{display:flex;gap:8px;padding:8px 32px 0;justify-content:flex-end}
-  .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 16px;font-size:.85rem}
-  .btn:hover{border-color:var(--accent)}
+  .clock .date{font-size:1.4rem;color:var(--sub)}
+  .clock .time{font-size:3.6rem;font-weight:700;line-height:1}
+  .tools{display:flex;flex-direction:column;gap:.4rem}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.35rem 1rem;font-size:.85rem;white-space:nowrap}
+  .btn:hover,.btn:focus-visible{border-color:var(--accent);outline:none}
   .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;padding:16px 32px 24px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 2px 0 rgba(0,0,0,.02);min-width:0}
+  main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.2rem;padding:.8rem 2.2rem 1rem}
+  body.editing main{grid-auto-rows:minmax(18rem,auto)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:1.2rem;padding:1.3rem 1.6rem;box-shadow:0 2px 0 rgba(0,0,0,.02);
+        display:flex;flex-direction:column;overflow:hidden}
   .card.span2{grid-column:span 2}
-  @media (max-width:720px){.card.span2{grid-column:span 1}}
-  .cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-  .cardhead h2{margin:0;font-size:1.15rem;color:var(--accent)}
-  .ctrls{display:none;gap:4px}
+  .cardhead{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.8rem}
+  .cardhead h2{margin:0;font-size:1.6rem;color:var(--accent)}
+  .ctrls{display:none;gap:.3rem}
   body.editing .ctrls{display:flex}
-  .ctrls button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 8px;font-size:.8rem}
-  .notice-text{white-space:pre-wrap;font-size:1.5rem;line-height:1.7;min-height:3em}
-  .empty{color:var(--sub);font-size:1rem}
-  textarea,.field{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fffdf9}
-  textarea{min-height:140px;resize:vertical;font-size:1.1rem}
-  ul.schedule{list-style:none;margin:0;padding:0}
-  ul.schedule li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:1.3rem}
+  .ctrls button{border:1px solid var(--line);background:#fff;border-radius:.5rem;padding:.1rem .5rem;font-size:.8rem}
+  .notice-text{white-space:pre-wrap;font-size:2.3rem;line-height:1.55;overflow:auto}
+  .empty{color:var(--sub);font-size:1.2rem}
+  textarea,.field{width:100%;border:1px solid var(--line);border-radius:.6rem;padding:.5rem .7rem;background:#fffdf9}
+  textarea{flex:1;min-height:10rem;resize:vertical;font-size:1.3rem}
+  ul.schedule{list-style:none;margin:0;padding:0;overflow:auto}
+  ul.schedule li{display:flex;gap:1rem;align-items:baseline;padding:.55rem 0;border-bottom:1px dashed var(--line);font-size:1.9rem}
   ul.schedule li:last-child{border-bottom:0}
-  .t{min-width:4.5em;font-weight:700;color:var(--accent)}
-  .row{display:flex;gap:6px;margin-bottom:6px}
+  .t{min-width:4.2em;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:.4rem;margin-bottom:.4rem}
   .row .field{flex:1}
-  .row .field.time{flex:0 0 7em}
-  .dday{text-align:center;padding:6px 0}
-  .dday .num{font-size:4.4rem;font-weight:700;line-height:1.1;color:var(--accent)}
-  .dday .name{font-size:1.4rem}
-  .dday .when{font-size:.95rem;color:var(--sub)}
-  .tray{margin:0 32px 12px;padding:12px 16px;border:2px dashed var(--line);border-radius:14px;display:none}
+  .row .field.time{flex:0 0 6.5em}
+  .row button{border:1px solid var(--line);background:#fff;border-radius:.6rem;padding:0 .8rem;font-size:.9rem}
+  .dday{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .dday .num{font-size:7.5rem;font-weight:700;line-height:1;color:var(--accent)}
+  .dday .name{font-size:2rem;margin-top:.6rem}
+  .dday .when{font-size:1.1rem;color:var(--sub)}
+  .tray{margin:0 2.2rem .6rem;padding:.7rem 1rem;border:2px dashed var(--line);border-radius:.9rem;display:none}
   body.editing .tray.has{display:block}
-  .tray h3{margin:0 0 8px;font-size:.9rem;color:var(--sub)}
-  .tray button{margin-right:8px}
-  .editbar{display:none;margin:0 32px 12px;padding:12px 16px;background:var(--accent-soft);border-radius:14px;font-size:.9rem}
-  body.editing .editbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-  footer{padding:8px 32px 28px;color:var(--sub);font-size:.85rem}
+  .tray h3{margin:0 0 .4rem;font-size:.9rem;color:var(--sub)}
+  .tray button{margin-right:.5rem}
+  .editbar{display:none;margin:0 2.2rem .6rem;padding:.7rem 1rem;background:var(--accent-soft);border-radius:.9rem;font-size:.9rem}
+  body.editing .editbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+  footer{padding:0 2.2rem .8rem;color:var(--sub);font-size:.8rem}
   footer strong{color:var(--warn)}
   .sr{position:absolute;left:-9999px}
+  .slot{border:2px dashed var(--line);border-radius:1.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:1.2rem;gap:.4rem}
+  .slot b{font-size:1.5rem;color:var(--accent)}
+  .slot span{font-size:1rem}
+  /* 세로 화면·좁은 창(노트북 반쪽 창 등)에서는 카드를 아래로 쌓고 스크롤 */
+  @media (max-aspect-ratio:1/1),(max-width:900px){
+    html{font-size:16px}
+    body{height:auto;min-height:100vh;overflow:auto}
+    main{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}
+    .card.span2{grid-column:span 1}
+    header{flex-wrap:wrap}
+  }
 </style>
 </head>
 <body>
@@ -70,9 +87,14 @@
     <h1 id="title">우리 반</h1>
     <input id="titleInput" class="field" hidden aria-label="학급 이름" maxlength="30">
   </div>
-  <div class="clock"><div class="date" id="date"></div><div class="time" id="time"></div></div>
+  <div class="right">
+    <div class="clock"><div class="date" id="date"></div><div class="time" id="time"></div></div>
+    <div class="tools">
+      <button class="btn" id="editToggle" aria-pressed="false">편집</button>
+      <button class="btn" id="fsBtn">전체 화면</button>
+    </div>
+  </div>
 </header>
-<div class="toolbar"><button class="btn" id="editToggle" aria-pressed="false">편집</button></div>
 
 <div class="editbar" id="editbar">
   <span>카드의 <b>◀ ▶</b>로 순서를, <b>크기</b>로 너비를, <b>숨기기</b>로 화면에서 뺄 수 있어요. 입력한 내용은 이 브라우저에 자동 저장돼요.</span>
@@ -87,8 +109,7 @@
 <main id="board"></main>
 
 <footer>
-  데이터는 <b>이 브라우저 안에만</b> 저장되고 서버로 보내지 않아요. 브라우저 기록을 지우면 사라지니 가끔 백업해 두세요.<br>
-  <strong>학생 이름·연락처 같은 개인정보는 넣지 마세요.</strong> 꼭 필요하면 번호나 별칭을 쓰세요.
+  데이터는 <b>이 브라우저 안에만</b> 저장되고 서버로 보내지 않아요. 브라우저 기록을 지우면 사라지니 가끔 백업해 두세요. <strong>학생 이름·연락처 같은 개인정보는 넣지 마세요.</strong> 꼭 필요하면 번호나 별칭을 쓰세요.
 </footer>
 
 <script>
@@ -284,6 +305,14 @@
       var f=c.id==='notice'?noticeCard:c.id==='schedule'?scheduleCard:ddayCard;
       board.appendChild(f(c));
     });
+    var used=state.cards.filter(function(c){return !c.hidden;}).reduce(function(n,c){return n+c.span;},0);
+    var free=Math.max(0,6-used);
+    for(var k=0;k<free;k++){
+      var slot=el('div','slot'); slot.setAttribute('aria-hidden','true');
+      slot.appendChild(el('b',null,'＋ 빈 자리'));
+      slot.appendChild(el('span',null,'전북AI에게 "여기에 타이머 위젯을 추가해 줘"처럼 말해 보세요.'));
+      board.appendChild(slot);
+    }
     var tray=document.getElementById('tray'), list=document.getElementById('trayList'); list.textContent='';
     var hidden=state.cards.filter(function(c){return c.hidden;});
     hidden.forEach(function(c){ list.appendChild(btn('+ '+NAMES[c.id]+' 보이기','카드 다시 보이기',function(){c.hidden=false;save();render();})); });
@@ -308,6 +337,15 @@
     r.readAsText(f); e.target.value='';
   });
 
+  var fsBtn=document.getElementById('fsBtn');
+  function fsLabel(){ fsBtn.textContent=document.fullscreenElement?'전체 화면 끝내기':'전체 화면'; }
+  fsBtn.addEventListener('click',function(){
+    try{
+      if(document.fullscreenElement){ document.exitFullscreen(); }
+      else if(document.documentElement.requestFullscreen){ document.documentElement.requestFullscreen().catch(function(){}); }
+    }catch(e){}
+  });
+  document.addEventListener('fullscreenchange',fsLabel);
   render(); tick(); setInterval(tick,30000);
 })();
 </script>
