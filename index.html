@@ -32,13 +32,18 @@
   .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.35rem 1rem;font-size:.85rem;white-space:nowrap}
   .btn:hover,.btn:focus-visible{border-color:var(--accent);outline:none}
   .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.2rem;padding:.8rem 2.2rem 1rem}
-  body.editing main{grid-auto-rows:minmax(18rem,auto)}
+  main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem;padding:.8rem 2.2rem 1rem}
   .card{background:var(--card);border:1px solid var(--line);border-radius:1.2rem;padding:1.3rem 1.6rem;box-shadow:0 2px 0 rgba(0,0,0,.02);
         display:flex;flex-direction:column;overflow:hidden}
   .card.span2{grid-column:span 2}
+  /* 칸 자리: 자바스크립트가 --c(열) --r(줄) --s(너비) --o(순서)를 정해 줘요 */
+  main{grid-template-rows:repeat(var(--rows,2),minmax(0,1fr))}
+  body.editing main{grid-template-rows:repeat(var(--rows,2),minmax(18rem,auto))}
+  .cell{grid-column:var(--c) / span var(--s,1);grid-row:var(--r)}
+  .cardbody{flex:1;display:flex;flex-direction:column;min-height:0}
   .cardhead{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.8rem}
-  .cardhead h2{margin:0;font-size:1.6rem;color:var(--accent)}
+  .cardhead h2{margin:0;font-size:1.6rem;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.editing .cardhead{flex-wrap:wrap}
   .ctrls{display:none;gap:.3rem}
   body.editing .ctrls{display:flex}
   .ctrls button{border:1px solid var(--line);background:#fff;border-radius:.5rem;padding:.1rem .5rem;font-size:.8rem}
@@ -76,6 +81,8 @@
     body{height:auto;min-height:100vh;overflow:auto}
     main{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}
     .card.span2{grid-column:span 1}
+    .cell{grid-column:auto;grid-row:auto;order:var(--o)}
+    main{grid-template-rows:none}
     header{flex-wrap:wrap}
   }
 </style>
@@ -113,60 +120,116 @@
 </footer>
 
 <script>
+/* =====================================================================
+   ★ 새 칸(위젯)을 넣는 규칙 — 사람도, 전북AI도 꼭 이 방식으로 넣어 주세요 ★
+
+   이 파일 맨 아래 "새 칸은 여기에" 자리에 addCard({...}) 를 하나 더 쓰면 됩니다.
+   이렇게 넣은 칸은 [편집]에서 ◀ ▶ 순서, 크기, 숨기기, 백업이 자동으로 됩니다.
+
+   addCard({
+     id: 'timer',              // 영어 이름(다른 칸과 겹치지 않게)
+     name: '5분 타이머',        // 칸 제목
+     at: 6,                    // 자리 번호(1~6). 윗줄 1·2·3, 아랫줄 4·5·6
+                               //   예) 오른쪽 아래 = 6, 가운데 아래 = 5, 왼쪽 아래 = 4
+     render: function(box, ctx){
+       // box: 칸 안쪽(제목 아래)에 내용을 그려 넣는 곳
+       // ctx.editing: [편집] 중이면 true
+       // ctx.data: 이 칸이 기억할 값(새로고침·백업에도 남음). 바꾼 뒤 ctx.save()
+       // ctx.refresh(): 칸을 다시 그리기
+     }
+   });
+
+   - '＋ 빈 자리'는 자동으로 계산돼요. 빈 자리 HTML을 직접 바꾸지 마세요.
+   - 기존 칸(안내사항·오늘 일정·D-day)과 머리말, 편집 기능은 그대로 두세요.
+   - setInterval 같은 타이머는 render 밖(칸 정의 안의 변수)에 두고, render는 여러 번 불려도 괜찮게 만들어 주세요.
+   ===================================================================== */
 (function(){
   'use strict';
   var KEY='class-starter-v1';
-  var DEFAULT={
-    title:'우리 반',
-    cards:[
-      {id:'notice',span:1,hidden:false},
-      {id:'schedule',span:1,hidden:false},
-      {id:'dday',span:1,hidden:false}
-    ],
-    notice:'',
-    schedule:[],
-    dday:{name:'',date:''}
-  };
-  var NAMES={notice:'안내사항',schedule:'오늘 일정',dday:'D-day'};
-  var state=load();
-  var editing=false;
+  var CELLS=6;              // 기본 6칸(3칸 × 2줄)
+  var TYPES={};             // 등록된 칸 종류
+  var ORDER=[];             // 등록 순서
+  var state=null, editing=false, started=false;
 
   function clone(o){return JSON.parse(JSON.stringify(o));}
-  function load(){
-    try{
-      var raw=localStorage.getItem(KEY);
-      if(!raw) return clone(DEFAULT);
-      var s=JSON.parse(raw);
-      return normalize(s);
-    }catch(e){ return clone(DEFAULT); }
-  }
-  function normalize(s){
-    var d=clone(DEFAULT);
-    if(!s||typeof s!=='object') return d;
-    if(typeof s.title==='string') d.title=s.title.slice(0,30);
-    if(typeof s.notice==='string') d.notice=s.notice;
-    if(Array.isArray(s.schedule)) d.schedule=s.schedule.filter(function(r){return r&&typeof r==='object';}).map(function(r){return {t:String(r.t||'').slice(0,8),text:String(r.text||'').slice(0,80)};});
-    if(s.dday&&typeof s.dday==='object') d.dday={name:String(s.dday.name||'').slice(0,40),date:String(s.dday.date||'').slice(0,10)};
-    if(Array.isArray(s.cards)){
-      var seen={}, out=[];
-      s.cards.forEach(function(c){
-        if(c&&NAMES[c.id]&&!seen[c.id]){seen[c.id]=1;out.push({id:c.id,span:c.span===2?2:1,hidden:!!c.hidden});}
-      });
-      Object.keys(NAMES).forEach(function(id){ if(!seen[id]) out.push({id:id,span:1,hidden:false}); });
-      d.cards=out;
-    }
-    return d;
-  }
-  function save(){
-    try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
-  }
-
   function el(tag,cls,text){
     var n=document.createElement(tag);
     if(cls) n.className=cls;
     if(text!=null) n.textContent=text;
     return n;
   }
+  function btn(label,aria,fn){
+    var b=el('button',null,label); b.type='button'; b.setAttribute('aria-label',aria); b.addEventListener('click',fn); return b;
+  }
+
+  /* ---------- 저장 ---------- */
+  function blank(){
+    return {title:'우리 반',cards:[],notice:'',schedule:[],dday:{name:'',date:''},data:{}};
+  }
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      return normalize(raw?JSON.parse(raw):null);
+    }catch(e){ return normalize(null); }
+  }
+  function normalize(s){
+    var d=blank();
+    if(s&&typeof s==='object'){
+      if(typeof s.title==='string') d.title=s.title.slice(0,30)||'우리 반';
+      if(typeof s.notice==='string') d.notice=s.notice;
+      if(Array.isArray(s.schedule)) d.schedule=s.schedule.filter(function(r){return r&&typeof r==='object';}).map(function(r){return {t:String(r.t||'').slice(0,8),text:String(r.text||'').slice(0,80)};});
+      if(s.dday&&typeof s.dday==='object') d.dday={name:String(s.dday.name||'').slice(0,40),date:String(s.dday.date||'').slice(0,10)};
+      if(s.data&&typeof s.data==='object') d.data=s.data;
+      if(Array.isArray(s.cards)){
+        var seen={};
+        s.cards.forEach(function(c,i){
+          if(!c||typeof c.id!=='string'||seen[c.id]) return;
+          seen[c.id]=1;
+          d.cards.push({id:c.id,span:c.span===2?2:1,hidden:!!c.hidden,pos:(typeof c.pos==='number'?c.pos:i)});
+        });
+      }
+    }
+    return d;
+  }
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+
+  /* 등록됐지만 저장된 목록에 없는 칸을 원하는 자리(at)에 넣기 */
+  function ensureCards(){
+    ORDER.forEach(function(id){
+      if(state.cards.some(function(c){return c.id===id;})) return;
+      var t=TYPES[id];
+      state.cards.push({id:id,span:t.span===2?2:1,hidden:false,pos:(t.at?t.at-1:99)});
+    });
+  }
+
+  /* 칸 배치: 각 칸이 원하는 자리(pos)에 놓고, 겹치면 다음 빈 자리로 */
+  function layout(){
+    var vis=state.cards.filter(function(c){return !c.hidden&&TYPES[c.id];});
+    vis.sort(function(a,b){return a.pos-b.pos;});
+    var used={};
+    function fits(p,span){
+      if(span===2&&p%3===2) return false;
+      if(used[p]) return false;
+      if(span===2&&used[p+1]) return false;
+      return true;
+    }
+    vis.forEach(function(c){
+      var p=(typeof c.pos==='number'&&c.pos>=0&&c.pos<99)?Math.floor(c.pos):-1;
+      if(p<0||!fits(p,c.span)){ p=0; while(!fits(p,c.span)) p++; }
+      c.pos=p; used[p]=c; if(c.span===2) used[p+1]=c;
+    });
+    var max=CELLS-1; Object.keys(used).forEach(function(k){ if(+k>max) max=+k; });
+    return {vis:vis,used:used,cells:Math.ceil((max+1)/3)*3};
+  }
+
+  /* ---------- 칸 등록 (이 함수로 새 칸을 넣어요) ---------- */
+  function addCard(def){
+    if(!def||typeof def.id!=='string'||typeof def.render!=='function') return;
+    if(!TYPES[def.id]) ORDER.push(def.id);
+    TYPES[def.id]={id:def.id,name:def.name||def.id,at:(def.at>=1?Math.floor(def.at):0),span:def.span===2?2:1,render:def.render};
+    if(started){ ensureCards(); save(); render(); }
+  }
+  window.addCard=addCard;
 
   /* ---------- 머리말: 제목·날짜·시계 ---------- */
   var DAYS=['일','월','화','수','목','금','토'];
@@ -175,9 +238,8 @@
     document.getElementById('date').textContent=n.getFullYear()+'년 '+(n.getMonth()+1)+'월 '+n.getDate()+'일 '+DAYS[n.getDay()]+'요일';
     var h=n.getHours(), m=n.getMinutes();
     document.getElementById('time').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;
-    renderDday(); // 자정이 지나면 D-day 갱신
+    if(!editing){ var box=document.getElementById('ddayBox'), num=box&&box.querySelector('.num'); var n=daysUntil(state.dday.date); if(num&&n!==null) num.textContent=ddayText(n); }
   }
-
   function renderTitle(){
     var h=document.getElementById('title'), i=document.getElementById('titleInput');
     h.textContent=state.title;
@@ -186,54 +248,78 @@
     if(editing) i.value=state.title;
   }
 
-  /* ---------- 카드 만들기 ---------- */
-  function cardShell(c){
-    var sec=el('section','card'+(c.span===2?' span2':''));
-    sec.dataset.id=c.id;
+  /* ---------- 칸 틀(제목 + 편집 버튼) ---------- */
+  function place(node,p,span,order){
+    node.style.setProperty('--c',String(p%3+1));
+    node.style.setProperty('--r',String(Math.floor(p/3)+1));
+    node.style.setProperty('--s',String(span));
+    node.style.setProperty('--o',String(order));
+  }
+  function move(c,dir,L){
+    var target=c.pos+dir;
+    if(target<0||target>=L.cells) return;
+    var other=L.used[target];
+    if(other&&other!==c){ other.pos=c.pos; }
+    c.pos=target; save(); render();
+  }
+  function cardNode(c,L,order){
+    var t=TYPES[c.id];
+    var sec=el('section','card cell'+(c.span===2?' span2':''));
+    sec.dataset.id=c.id; place(sec,c.pos,c.span,order);
     var head=el('div','cardhead');
-    head.appendChild(el('h2',null,NAMES[c.id]));
+    head.appendChild(el('h2',null,t.name));
     var ctrls=el('div','ctrls');
-    ctrls.appendChild(btn('◀','앞으로',function(){move(c.id,-1);}));
-    ctrls.appendChild(btn('▶','뒤로',function(){move(c.id,1);}));
+    ctrls.appendChild(btn('◀','앞으로',function(){move(c,-1,L);}));
+    ctrls.appendChild(btn('▶','뒤로',function(){move(c,1,L);}));
     ctrls.appendChild(btn(c.span===2?'크기 작게':'크기 크게','너비 바꾸기',function(){c.span=c.span===2?1:2;save();render();}));
     ctrls.appendChild(btn('숨기기','화면에서 숨기기',function(){c.hidden=true;save();render();}));
     head.appendChild(ctrls);
     sec.appendChild(head);
+    var body=el('div','cardbody'); sec.appendChild(body);
+    if(!state.data[c.id]||typeof state.data[c.id]!=='object') state.data[c.id]={};
+    var ctx={editing:editing,data:state.data[c.id],save:save,refresh:render};
+    try{ t.render(body,ctx); }catch(e){ body.appendChild(el('div','empty','이 칸을 그리다 오류가 났어요. 전북AI에게 오류를 그대로 알려 주세요.')); }
     return sec;
   }
-  function btn(label,aria,fn){
-    var b=el('button',null,label); b.type='button'; b.setAttribute('aria-label',aria); b.addEventListener('click',fn); return b;
-  }
-  function move(id,dir){
-    var vis=state.cards.filter(function(c){return !c.hidden;});
-    var idx=vis.findIndex(function(c){return c.id===id;});
-    var j=idx+dir;
-    if(idx<0||j<0||j>=vis.length) return;
-    var a=state.cards.indexOf(vis[idx]), b=state.cards.indexOf(vis[j]);
-    var tmp=state.cards[a]; state.cards[a]=state.cards[b]; state.cards[b]=tmp;
-    save(); render();
+
+  /* ---------- 전체 그리기 ---------- */
+  function render(){
+    renderTitle();
+    var board=document.getElementById('board'); board.textContent='';
+    var L=layout(), order=0;
+    board.style.setProperty('--rows',String(L.cells/3));
+    for(var p=0;p<L.cells;p++){
+      var c=L.used[p];
+      if(c){ if(c.pos===p) board.appendChild(cardNode(c,L,order++)); continue; }
+      var slot=el('div','slot cell'); slot.setAttribute('aria-hidden','true'); place(slot,p,1,order++);
+      slot.appendChild(el('b',null,'＋ 빈 자리'));
+      slot.appendChild(el('span',null,'전북AI에게 "여기에 타이머 위젯을 추가해 줘"처럼 말해 보세요.'));
+      board.appendChild(slot);
+    }
+    var tray=document.getElementById('tray'), list=document.getElementById('trayList'); list.textContent='';
+    var hidden=state.cards.filter(function(c){return c.hidden&&TYPES[c.id];});
+    hidden.forEach(function(c){ list.appendChild(btn('+ '+TYPES[c.id].name+' 보이기','칸 다시 보이기',function(){c.hidden=false;c.pos=99;save();render();})); });
+    tray.className='tray'+(hidden.length?' has':'');
+    document.body.className=editing?'editing':'';
+    var tg=document.getElementById('editToggle'); tg.textContent=editing?'편집 끝내기':'편집'; tg.className='btn'+(editing?' on':''); tg.setAttribute('aria-pressed',editing?'true':'false');
   }
 
-  function noticeCard(c){
-    var sec=cardShell(c);
-    if(editing){
+  /* ---------- 기본 칸 1: 안내사항 ---------- */
+  addCard({id:'notice',name:'안내사항',at:1,render:function(box,ctx){
+    if(ctx.editing){
       var ta=el('textarea'); ta.value=state.notice; ta.setAttribute('aria-label','안내사항 내용'); ta.placeholder='오늘 전할 말을 적어 보세요.';
       ta.addEventListener('input',function(){state.notice=ta.value;save();});
-      sec.appendChild(ta);
+      box.appendChild(ta);
     }else{
       var d=el('div','notice-text');
       if(state.notice.trim()) d.textContent=state.notice; else { d.className='notice-text empty'; d.textContent='안내사항이 아직 없어요. [편집]을 눌러 적어 보세요.'; }
-      sec.appendChild(d);
+      box.appendChild(d);
     }
-    return sec;
-  }
+  }});
 
-  function sortedSchedule(){
-    return state.schedule.slice().sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;});
-  }
-  function scheduleCard(c){
-    var sec=cardShell(c);
-    if(editing){
+  /* ---------- 기본 칸 2: 오늘 일정 ---------- */
+  addCard({id:'schedule',name:'오늘 일정',at:2,render:function(box,ctx){
+    if(ctx.editing){
       state.schedule.forEach(function(r,i){
         var row=el('div','row');
         var t=el('input','field time'); t.value=r.t; t.placeholder='09:00'; t.setAttribute('aria-label','시간');
@@ -242,23 +328,22 @@
         x.addEventListener('input',function(){r.text=x.value.slice(0,80);save();});
         row.appendChild(t); row.appendChild(x);
         row.appendChild(btn('삭제','일정 삭제',function(){state.schedule.splice(i,1);save();render();}));
-        sec.appendChild(row);
+        box.appendChild(row);
       });
       var add=btn('+ 일정 추가','일정 추가',function(){state.schedule.push({t:'',text:''});save();render();});
-      add.className='btn'; sec.appendChild(add);
+      add.className='btn'; box.appendChild(add);
+    }else if(!state.schedule.length){
+      box.appendChild(el('div','empty','오늘 일정이 아직 없어요. [편집]을 눌러 추가해 보세요.'));
     }else{
-      if(!state.schedule.length){ sec.appendChild(el('div','empty','오늘 일정이 아직 없어요. [편집]을 눌러 추가해 보세요.')); }
-      else{
-        var ul=el('ul','schedule');
-        sortedSchedule().forEach(function(r){
-          var li=el('li'); li.appendChild(el('span','t',r.t||'·')); li.appendChild(el('span',null,r.text)); ul.appendChild(li);
-        });
-        sec.appendChild(ul);
-      }
+      var ul=el('ul','schedule');
+      state.schedule.slice().sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;}).forEach(function(r){
+        var li=el('li'); li.appendChild(el('span','t',r.t||'·')); li.appendChild(el('span',null,r.text)); ul.appendChild(li);
+      });
+      box.appendChild(ul);
     }
-    return sec;
-  }
+  }});
 
+  /* ---------- 기본 칸 3: D-day ---------- */
   function daysUntil(dateStr){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
     var p=dateStr.split('-'); var target=new Date(+p[0],+p[1]-1,+p[2]);
@@ -267,61 +352,36 @@
     return Math.round((target-today)/86400000);
   }
   function ddayText(n){ return n===0?'D-DAY':(n>0?'D-'+n:'D+'+(-n)); }
-  function ddayCard(c){
-    var sec=cardShell(c);
-    if(editing){
+  addCard({id:'dday',name:'D-day',at:3,render:function(box,ctx){
+    if(ctx.editing){
       var name=el('input','field'); name.value=state.dday.name; name.placeholder='예: 현장체험학습'; name.setAttribute('aria-label','D-day 이름');
       var date=el('input','field'); date.type='date'; date.value=state.dday.date; date.setAttribute('aria-label','날짜');
       name.addEventListener('input',function(){state.dday.name=name.value.slice(0,40);save();});
       date.addEventListener('input',function(){state.dday.date=date.value;save();});
       var r1=el('div','row'); r1.appendChild(name); var r2=el('div','row'); r2.appendChild(date);
-      sec.appendChild(r1); sec.appendChild(r2);
+      box.appendChild(r1); box.appendChild(r2);
     }else{
       var n=daysUntil(state.dday.date);
-      var box=el('div','dday'); box.id='ddayBox';
-      if(n===null){ box.appendChild(el('div','empty','날짜가 아직 없어요. [편집]에서 정해 보세요.')); }
+      var d=el('div','dday'); d.id='ddayBox';
+      if(n===null){ d.appendChild(el('div','empty','날짜가 아직 없어요. [편집]에서 정해 보세요.')); }
       else{
-        box.appendChild(el('div','num',ddayText(n)));
-        box.appendChild(el('div','name',state.dday.name||'우리가 기다리는 날'));
-        box.appendChild(el('div','when',state.dday.date));
+        d.appendChild(el('div','num',ddayText(n)));
+        d.appendChild(el('div','name',state.dday.name||'우리가 기다리는 날'));
+        d.appendChild(el('div','when',state.dday.date));
       }
-      sec.appendChild(box);
+      box.appendChild(d);
     }
-    return sec;
-  }
-  function renderDday(){
-    if(editing) return;
-    var box=document.getElementById('ddayBox'); if(!box) return;
-    var n=daysUntil(state.dday.date); var num=box.querySelector('.num');
-    if(n!==null&&num) num.textContent=ddayText(n);
-  }
+  }});
 
-  /* ---------- 전체 그리기 ---------- */
-  function render(){
-    renderTitle();
-    var board=document.getElementById('board'); board.textContent='';
-    state.cards.forEach(function(c){
-      if(c.hidden) return;
-      var f=c.id==='notice'?noticeCard:c.id==='schedule'?scheduleCard:ddayCard;
-      board.appendChild(f(c));
-    });
-    var used=state.cards.filter(function(c){return !c.hidden;}).reduce(function(n,c){return n+c.span;},0);
-    var free=Math.max(0,6-used);
-    for(var k=0;k<free;k++){
-      var slot=el('div','slot'); slot.setAttribute('aria-hidden','true');
-      slot.appendChild(el('b',null,'＋ 빈 자리'));
-      slot.appendChild(el('span',null,'전북AI에게 "여기에 타이머 위젯을 추가해 줘"처럼 말해 보세요.'));
-      board.appendChild(slot);
-    }
-    var tray=document.getElementById('tray'), list=document.getElementById('trayList'); list.textContent='';
-    var hidden=state.cards.filter(function(c){return c.hidden;});
-    hidden.forEach(function(c){ list.appendChild(btn('+ '+NAMES[c.id]+' 보이기','카드 다시 보이기',function(){c.hidden=false;save();render();})); });
-    tray.className='tray'+(hidden.length?' has':'');
-    document.body.className=editing?'editing':'';
-    var t=document.getElementById('editToggle'); t.textContent=editing?'편집 끝내기':'편집'; t.className='btn'+(editing?' on':''); t.setAttribute('aria-pressed',editing?'true':'false');
-  }
+  /* =====================================================================
+     새 칸은 여기에 — addCard({ id, name, at, render }) 를 이어서 써 주세요.
+     ===================================================================== */
 
-  /* ---------- 이벤트 ---------- */
+
+
+  /* ---------- 시작 ---------- */
+  state=load(); ensureCards(); started=true;
+
   document.getElementById('editToggle').addEventListener('click',function(){editing=!editing;render();});
   document.getElementById('titleInput').addEventListener('input',function(e){state.title=e.target.value.slice(0,30)||'우리 반';save();document.title=state.title+' · 우리 교실';});
   document.getElementById('exportBtn').addEventListener('click',function(){
@@ -333,7 +393,7 @@
   document.getElementById('importFile').addEventListener('change',function(e){
     var f=e.target.files&&e.target.files[0]; if(!f) return;
     var r=new FileReader();
-    r.onload=function(){ try{ state=normalize(JSON.parse(r.result)); save(); render(); }catch(err){ document.getElementById('editbar').firstElementChild.textContent='백업 파일을 읽지 못했어요. 우리교실 백업 파일이 맞는지 확인해 주세요.'; } };
+    r.onload=function(){ try{ state=normalize(JSON.parse(r.result)); ensureCards(); save(); render(); }catch(err){ document.getElementById('editbar').firstElementChild.textContent='백업 파일을 읽지 못했어요. 우리교실 백업 파일이 맞는지 확인해 주세요.'; } };
     r.readAsText(f); e.target.value='';
   });
 
